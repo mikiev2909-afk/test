@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DotaDraft — Анализ драфта</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <header class="hero-section">
+        <div class="container">
+            <h1 class="main-title">Анализ драфта Dota 2</h1>
+            <p class="subtitle">Профессиональная статистика с анализом керна, live-прогнозами и историей.</p>
+            <div id="dbStatus" class="db-info"></div>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- 📊 ДАШБОРД ТОЧНОСТИ -->
+        <div class="accuracy-dashboard" style="background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); color: white; padding: 30px; border-radius: 12px; margin-bottom: 30px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2 style="margin: 0;">📊 Dashboard точности прогнозов</h2>
+                <button onclick="loadAccuracyDashboard()" style="padding: 8px 16px; background: #ffd700; color: #1e3c72; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;">🔄 Обновить</button>
+            </div>
+
+            <!-- Индикатор авто-сбора -->
+            <div id="collectorIndicator" style="background: rgba(255,255,255,0.08); padding: 12px 18px; border-radius: 8px; margin-bottom: 20px; display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <div id="collectorDot" style="width: 12px; height: 12px; border-radius: 50%; background: #999;"></div>
+                    <span id="collectorStatusText" style="font-weight: 600; font-size: 0.9em;">Загрузка...</span>
+                </div>
+                <div style="height: 20px; width: 1px; background: rgba(255,255,255,0.2);"></div>
+                <div style="font-size: 0.85em; opacity: 0.9;">
+                    🎮 Активных матчей: <b id="collectorActiveCount">—</b>
+                </div>
+                <div style="height: 20px; width: 1px; background: rgba(255,255,255,0.2);"></div>
+                <div style="font-size: 0.85em; opacity: 0.9;">
+                    💳 Stratz: <b id="collectorCredits">—</b>
+                </div>
+                <div style="margin-left: auto; font-size: 0.8em; opacity: 0.6;" id="collectorLastCheck">—</div>
+            </div>
+
+            <!-- Фильтры -->
+            <div style="display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; align-items: center;">
+                <label style="font-size: 0.85em; opacity: 0.8;">Фильтр:</label>
+                <select id="filterTournament" onchange="applyDashboardFilter()" style="padding: 6px 12px; background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; font-size: 0.85em;">
+                    <option value="">Все турниры</option>
+                </select>
+                <select id="filterTier" onchange="applyDashboardFilter()" style="padding: 6px 12px; background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; font-size: 0.85em;">
+                    <option value="">Все тиры</option>
+                    <option value="S">S-Tier</option>
+                    <option value="A">A-Tier</option>
+                    <option value="B">B-Tier</option>
+                    <option value="C">Qualifier</option>
+                </select>
+                <button onclick="resetDashboardFilter()" style="padding: 6px 12px; background: transparent; color: #ffd700; border: 1px solid #ffd700; border-radius: 6px; cursor: pointer; font-size: 0.85em;">✕ Сбросить</button>
+            </div>
+
+            <!-- Карточки статистики -->
+            <div id="statsCards" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 25px;">
+                <div style="background: rgba(255,255,255,0.1); padding: 15px; border-radius: 8px;">
+                    <div style="font-size: 0.85em; opacity: 0.8;">Всего матчей</div>
+                    <div id="totalMatches" style="font-size: 2em; font-weight: bold;">—</div>
+                </div>
+                <div style="background: rgba(255,255,255,0.1); padding: 15px; border-radius: 8px;">
+                    <div style="font-size: 0.85em; opacity: 0.8;">Общая точность</div>
+                    <div id="overallAccuracy" style="font-size: 2em; font-weight: bold;">—</div>
+                </div>
+                <div style="background: rgba(255,255,255,0.1); padding: 15px; border-radius: 8px;">
+                    <div style="font-size: 0.85em; opacity: 0.8;">Активных матчей</div>
+                    <div id="activeMatches" style="font-size: 2em; font-weight: bold;">—</div>
+                </div>
+                <div style="background: rgba(255,255,255,0.1); padding: 15px; border-radius: 8px;">
+                    <div style="font-size: 0.85em; opacity: 0.8;">Последнее обновление</div>
+                    <div id="lastUpdate" style="font-size: 1em; font-weight: bold; margin-top: 8px;">—</div>
+                </div>
+            </div>
+
+            <!-- Графики -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 25px;">
+                <div style="background: rgba(255,255,255,0.05); padding: 15px; border-radius: 8px;">
+                    <h4 style="margin: 0 0 10px 0;">🎯 Точность по стадиям</h4>
+                    <div style="height: 250px; position: relative;">
+                        <canvas id="stageAccuracyChart"></canvas>
+                    </div>
+                </div>
+                <div style="background: rgba(255,255,255,0.05); padding: 15px; border-radius: 8px;">
+                    <h4 style="margin: 0 0 10px 0;">📊 Точность по факторам</h4>
+                    <div style="height: 250px; position: relative;">
+                        <canvas id="factorAccuracyChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Таблица турниров -->
+            <div style="margin-bottom: 25px;">
+                <h4 style="margin: 0 0 10px 0;">🏆 Точность по турнирам</h4>
+                <div style="overflow-x: auto;">
+                    <table id="tournamentTable" style="width: 100%; border-collapse: collapse; font-size: 0.85em;">
+                        <thead>
+                            <tr style="border-bottom: 2px solid rgba(255,255,255,0.2);">
+                                <th style="padding: 8px; text-align: left;">Турнир</th>
+                                <th style="padding: 8px; text-align: center;">Тир</th>
+                                <th style="padding: 8px; text-align: center;">Матчей</th>
+                                <th style="padding: 8px; text-align: center;">Точность</th>
+                                <th style="padding: 8px; text-align: left;">Прогресс</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tournamentTableBody">
+                            <tr><td colspan="5" style="padding: 15px; text-align: center; opacity: 0.6;">Загрузите данные</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Инсайты -->
+            <div style="background: rgba(255,215,0,0.1); padding: 15px; border-radius: 8px; border-left: 4px solid #ffd700;">
+                <h4 style="margin: 0 0 10px 0;">💡 Топ-инсайты (автоматические выводы)</h4>
+                <div id="topInsights">
+                    <p style="opacity: 0.7;">Загрузите данные для анализа</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Форма нового анализа -->
+        <div class="analysis-card">
+            <h2 style="margin-top:0;">Новый анализ</h2>
+            <div class="filters-bar">
+                <div class="filter-item">
+                    <label for="maxMatches">📊 Выборка</label>
+                    <select id="maxMatches">
+                        <option value="50000">50k</option>
+                        <option value="100000" selected>100k</option>
+                        <option value="300000">300k</option>
+                        <option value="0">Все</option>
+                    </select>
+                </div>
+                <div class="filter-item">
+                    <label for="dateFrom">📅 С даты</label>
+                    <input type="date" id="dateFrom">
+                </div>
+                <div class="filter-item">
+                    <label for="minRankTier">🏆 Ранг</label>
+                    <select id="minRankTier">
+                        <option value="70" selected>Divine+</option>
+                        <option value="80">Immortal</option>
+                    </select>
+                </div>
+                <div class="filter-item">
+                    <label for="enableCore">🎯 Анализ керна</label>
+                    <select id="enableCore">
+                        <option value="false" selected>Выключен</option>
+                        <option value="true">Включён</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="match-meta" style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px;">
+                <div class="filter-item">
+                    <label>Команда Radiant (A)</label>
+                    <input type="text" id="teamAName" placeholder="Например: Team Spirit">
+                </div>
+                <div class="filter-item">
+                    <label>Команда Dire (B)</label>
+                    <input type="text" id="teamBName" placeholder="Например: Gaimin Gladiators">
+                </div>
+                <div class="filter-item">
+                    <label>Турнир</label>
+                    <input type="text" id="tournamentName" placeholder="DreamLeague S22">
+                </div>
+                <div class="filter-item">
+                    <label>Стадия</label>
+                    <select id="tournamentStage">
+                        <option value="Group Stage">Групповой этап</option>
+                        <option value="Playoffs">Плей-офф</option>
+                        <option value="Semi-Final">Полуфинал</option>
+                        <option value="Final">Финал</option>
+                        <option value="Qualifiers">Отборочные</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="teams-wrapper">
+                <div class="team-column radiant">
+                    <h3>Radiant</h3>
+                    <div class="heroes-inputs" id="teamAInputs"></div>
+                </div>
+                <div class="vs-divider">VS</div>
+                <div class="team-column dire">
+                    <h3>Dire</h3>
+                    <div class="heroes-inputs" id="teamBInputs"></div>
+                </div>
+            </div>
+
+            <button id="calculateBtn" class="cta-button">Рассчитать победу</button>
+        </div>
+
+        <div id="results" class="results-section"></div>
+
+        <!-- 🎯 4-Stage Predictions Timeline -->
+        <div class="live-predictions-section" style="margin-top: 50px; background: linear-gradient(135deg, #0f3460 0%, #16213e 100%); color: white; padding: 30px; border-radius: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2 style="margin: 0; color: #00d9ff;">🎯 4-Stage Predictions Timeline</h2>
+                <button onclick="loadPredictionsHistory()" style="padding: 8px 16px; background: #00d9ff; color: #1a1a2e; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;">📜 Загрузить историю</button>
+            </div>
+
+            <div style="margin-bottom: 30px;">
+                <h3 style="color: #ff4757;">🔴 Выбери live-матч для прогноза</h3>
+                <div id="liveMatchesForPrediction" style="margin-top: 15px;">
+                    <button onclick="loadLiveMatchesForPrediction()" style="padding: 8px 16px; background: transparent; color: #ff4757; border: 1px solid #ff4757; border-radius: 6px; cursor: pointer;">Загрузить live-матчи</button>
+                </div>
+            </div>
+
+            <div>
+                <h3 style="color: #00d9ff;">📊 История прогнозов (группировка по матчам)</h3>
+                <div id="predictionsHistoryContainer" style="margin-top: 15px;">
+                    <p style="color: #999;">Нажмите "Загрузить историю" для просмотра всех прогнозов</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stratz Live & Deep Analytics -->
+        <div class="stratz-section" style="margin-top: 50px; background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); color: white; padding: 30px; border-radius: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2 style="margin: 0; color: #00d9ff;">⚡ Stratz Live Analytics</h2>
+                <div>
+                    <button onclick="loadStratzStatus()" style="padding: 8px 12px; margin-right: 8px; background: #0f3460; color: white; border: none; border-radius: 6px; cursor: pointer;">📊 Лимиты</button>
+                    <button onclick="loadLiveMatches()" style="padding: 8px 12px; background: #00d9ff; color: #1a1a2e; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;">🔴 Обновить Live</button>
+                </div>
+            </div>
+
+            <div id="stratzStatus" style="background: rgba(255,255,255,0.05); padding: 15px; border-radius: 8px; margin-bottom: 20px; display: none;"></div>
+
+            <div style="margin-bottom: 30px;">
+                <h3 style="color: #00d9ff;">🏆 Лучшие пики текущей меты (из Stratz)</h3>
+                <div id="bestPicksContainer" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; margin-top: 15px;">
+                    <p style="color: #999;">Нажмите "Загрузить мету" для получения данных</p>
+                </div>
+                <button onclick="loadBestPicks()" style="margin-top: 15px; padding: 8px 16px; background: transparent; color: #00d9ff; border: 1px solid #00d9ff; border-radius: 6px; cursor: pointer;">Загрузить мету</button>
+            </div>
+
+            <div>
+                <h3 style="color: #ff4757;">🔴 Прямые трансляции матчей</h3>
+                <div id="liveMatchesContainer" style="margin-top: 15px;">
+                    <p style="color: #999;">Нажмите "Обновить Live" для получения живых матчей</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- История прогнозов (обычный анализ) -->
+        <div class="history-section" style="margin-top: 50px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2>📜 История прогнозов (обычный анализ)</h2>
+                <button onclick="loadOldAnalytics()" style="padding: 8px 16px; cursor: pointer;">📊 Показать аналитику</button>
+            </div>
+
+            <div id="analyticsBlock" style="display:none; background: #f0f8ff; padding: 20px; border-radius: 8px; margin-bottom: 20px;"></div>
+
+            <table id="historyTable" style="width:100%; border-collapse: collapse;">
+                <thead>
+                    <tr style="background: #eee; text-align: left;">
+                        <th style="padding: 10px;">Дата</th>
+                        <th style="padding: 10px;">Матч</th>
+                        <th style="padding: 10px;">Прогноз</th>
+                        <th style="padding: 10px;">Результат</th>
+                        <th style="padding: 10px;">Действия</th>
+                    </tr>
+                </thead>
+                <tbody id="historyBody"></tbody>
+            </table>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>Данные предоставлены OpenDota API и Stratz API. Проект создан для сообщества.</p>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>
